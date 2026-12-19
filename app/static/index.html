@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বাংলা আইনি নথি সহকারী</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d2330; --muted:#5d6675; --line:#dfe3ea; --accent:#0f6b4f; --bg:#f7f8fa; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Noto Sans Bengali",system-ui,sans-serif; color:var(--ink); background:var(--bg); line-height:1.7; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:.95rem; }
+  form { display:flex; gap:8px; }
+  input { flex:1; font:inherit; padding:12px 14px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { font:inherit; padding:12px 18px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .examples { margin:12px 0 28px; display:flex; flex-wrap:wrap; gap:6px; }
+  .examples button { background:#fff; color:var(--ink); border:1px solid var(--line); padding:4px 10px; font-size:.85rem; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px 20px; margin-bottom:16px; }
+  .q { font-weight:600; margin-bottom:8px; }
+  .ans { white-space:pre-wrap; }
+  .cites { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:.88rem; }
+  .cite { margin:6px 0; }
+  .cite b { color:var(--accent); }
+  .cite small { display:block; color:var(--muted); }
+  .warn { color:#8a5a00; font-size:.85rem; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>বাংলা আইনি নথি সহকারী</h1>
+  <p class="sub">নথি থেকে উত্তর, সঙ্গে সঠিক পৃষ্ঠা ও ধারার উল্লেখ।</p>
+  <form id="f"><input id="q" placeholder="যেমন: বছরে কত দিন নৈমিত্তিক ছুটি পাওয়া যায়?" autocomplete="off"><button id="b">জিজ্ঞেস করুন</button></form>
+  <div class="examples">
+    <button type="button">প্রসূতি ছুটি কত সপ্তাহ?</button>
+    <button type="button">ওভারটাইমের মজুরি কোন হারে দিতে হয়?</button>
+    <button type="button">স্থায়ী শ্রমিকের ইস্তফার নোটিশ কত দিনের?</button>
+  </div>
+  <div id="out"></div>
+  <p class="warn">এটি আইনি পরামর্শ নয়। গুরুত্বপূর্ণ সিদ্ধান্তের আগে মূল আইন ও আইনজীবীর পরামর্শ দেখুন।</p>
+</main>
+<script>
+const f = document.getElementById("f"), q = document.getElementById("q"), b = document.getElementById("b"), out = document.getElementById("out");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+document.querySelectorAll(".examples button").forEach(x => x.onclick = () => { q.value = x.textContent; f.requestSubmit(); });
+f.onsubmit = async e => {
+  e.preventDefault();
+  const question = q.value.trim(); if (!question) return;
+  b.disabled = true; b.textContent = "খোঁজা হচ্ছে…";
+  try {
+    const r = await fetch("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question})});
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || r.statusText);
+    const cites = (d.citations || []).map((c, i) =>
+      `<div class="cite"><b>${esc(c.label)}</b>${c.title ? " — " + esc(c.title) : ""}<small>${esc(c.snippet)}…</small></div>`).join("");
+    out.insertAdjacentHTML("afterbegin", `<div class="card"><div class="q">${esc(question)}</div><div class="ans">${esc(d.answer)}</div>${cites ? `<div class="cites">${cites}</div>` : ""}</div>`);
+  } catch (err) {
+    out.insertAdjacentHTML("afterbegin", `<div class="card">ত্রুটি: ${esc(String(err.message || err))}</div>`);
+  } finally { b.disabled = false; b.textContent = "জিজ্ঞেস করুন"; }
+};
+</script>
+</body>
+</html>
