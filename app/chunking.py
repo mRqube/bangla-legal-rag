@@ -17,7 +17,9 @@ from .normalize import normalize
 from .schema import Chunk, Page
 
 # A section heading at the start of a line: Bangla number (optionally ক/খ/গ/ঘ) then a danda.
-SECTION_RE = re.compile(r"(?m)^[ \t]*([০-৯]{1,3}[ক-ঘ]?)[ \t]*।")
+SECTION_RE = re.compile(r"(?m)^[ \t]*(?:[0-9]{1,3}\s*\[[ \t]*)?([০-৯]{1,3}[ক-ঘ]?)[ \t]*।")
+# bdlaws puts the marginal title on its own line just above the heading.
+_TITLE_LINE = re.compile(r"\n([^\n।;:,(\[\]{}0-9০-৯][^\n।;:]{0,58}[^\n।;:,\-—])\s*$")
 _TITLE_RE = re.compile(r"\s*([^।\n—:]{1,80})")
 _SENT_END = re.compile(r"[।?!\n]+")
 
@@ -98,7 +100,7 @@ def section_chunks(pages: list[Page], max_chars: int = 1200, min_section_chars: 
         header = f"ধারা {section}" + (f" — {title}" if title else "") if section else None
         for k, (ws, we) in enumerate(_windows(_sentence_spans(full, s, e), max_chars)):
             body = full[ws:we].strip()
-            text = f"{header}\n{body}" if header and k > 0 else body
+            text = f"{header}\n{body}" if header and (k > 0 or (title and title not in body[:120])) else body
             out.append(Chunk(chunk_id=f"{source}:{len(out)}", text=text, source=source,
                              pages=_pages_for(spans, ws, we), section=section, title=title))
 
@@ -113,11 +115,19 @@ def section_chunks(pages: list[Page], max_chars: int = 1200, min_section_chars: 
         for i, m in enumerate(matches):
             s = m.start()
             e = matches[i + 1].start() if i + 1 < len(matches) else len(full)
+            # a short title line right above the next heading belongs to the next section
+            above = _TITLE_LINE.search(full, s, e)
+            if i + 1 < len(matches) and above:
+                e = above.start() + 1
             body = full[s:e].strip()
             # Table-of-contents lines ("১০০। দৈনিক কর্মঘণ্টা") look like headings but have no body.
             if drop_toc and len(body) < min_section_chars:
                 continue
-            t = _TITLE_RE.match(full, m.end())
-            title = t.group(1).strip() if t else None
+            prev = _TITLE_LINE.search(full, max(0, s - 80), s)
+            if prev:
+                title = prev.group(1).strip()
+            else:
+                t = _TITLE_RE.match(full, m.end())
+                title = t.group(1).strip() if t else None
             emit(full, spans, source, s, e, section=m.group(1), title=title)
     return out

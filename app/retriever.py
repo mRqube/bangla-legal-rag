@@ -63,7 +63,7 @@ class BM25Index:
         self.bm25 = BM25Okapi([tokenize(c.text, stem_tokens=stem) or ["_"] for c in chunks])
 
     def search(self, query: str, n: int) -> list[tuple[Chunk, float]]:
-        scores = self.bm25.get_scores(tokenize(query, stem_tokens=self.stem))
+        scores = self.bm25.get_scores(tokenize(query, stem_tokens=self.stem, expand=self.stem))
         order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:n]
         return [(self.chunks[i], float(scores[i])) for i in order if scores[i] > 0]
 

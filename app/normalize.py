@@ -19,6 +19,9 @@ _INVISIBLE = re.compile("[\u200b\ufeff\u00ad]")
 _ZW_JOINERS = re.compile("[\u200c\u200d]")
 _SPACES = re.compile(r"[ \t\u00a0]+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
+# bdlaws marks amended text as "61[(১) ...]" and repealed text as "63[***]".
+_FOOTNOTE_OPEN = re.compile(r"(?<![0-9])[0-9]{1,3}\s*\[\s*")
+_REPEALED = re.compile(r"\[\s*\*+\s*\]")
 # Bangla letters/marks (U+0980–U+09FF), Latin letters and digits. Python's \w alone would
 # split words at vowel signs (e.g. 'া' is category Mc), so the class is explicit.
 _TOKEN = re.compile(r"[\u0980-\u09FFa-zA-Z0-9.]+")
@@ -43,6 +46,9 @@ def normalize(text: str) -> str:
     t = t.replace("\u0965", "\u0964 ")  # double danda
     t = t.replace("ত\u09cd\u200d", "ৎ")  # legacy khanda-ta
     t = _INVISIBLE.sub("", t)
+    t = _REPEALED.sub("", t)
+    t = _FOOTNOTE_OPEN.sub("", t)
+    t = re.sub(r"(?<=[\u0964)\s])\](?=\s|$)", "", t)  # closing bracket of an amendment
     t = _SPACES.sub(" ", t)
     t = _BLANK_LINES.sub("\n\n", t)
     return t.strip()
@@ -83,6 +89,7 @@ _NUM_WORDS_RAW = {
 }
 # "নয়" (nine) is left out on purpose: it also means "not".
 NUM_WORDS = {nfc(k): v for k, v in _NUM_WORDS_RAW.items()}
+NUM_WORDS.update({k.replace("ী", "ি").replace("ূ", "ু"): v for k, v in list(NUM_WORDS.items())})
 
 # --- light stemmer ---------------------------------------------------------------------
 _SUFFIXES = sorted(
@@ -96,6 +103,29 @@ _STOPWORDS = {nfc(w) for w in """
 """.split()}
 
 
+# --- spelling variants and everyday-vs-legal vocabulary ---------------------------------
+# The Act uses older spellings (মজুরী, চাকুরী, ঘন্টা); people type মজুরি, চাকরি, ঘণ্টা.
+_FOLD = [("ী", "ি"), ("ূ", "ু"), ("ণ্ট", "ন্ট"), ("চাকুরি", "চাকরি"), ("কেরানি", "করণিক")]
+
+# Everyday word -> the term the Act uses. Applied to queries only (expand=True).
+_GLOSSARY_RAW = {
+    "ওভারটাইম": "অধিকাল", "বেতন": "মজুরি", "স্যালারি": "মজুরি", "বাচ্চা": "সন্তান",
+    "মাতৃত্ব": "প্রসূতি", "ম্যাটারনিটি": "প্রসূতি", "জ্বর": "পীড়া", "অসুস্থ": "পীড়া",
+    "অসুখ": "পীড়া", "ঈদ": "উৎসব", "পূজা": "উৎসব", "চাকরিচ্যুত": "অবসান",
+    "রিজাইন": "ইস্তফা", "পদত্যাগ": "ইস্তফা", "ছাঁটাই": "ছাঁটাই", "ক্লার্ক": "করণিক",
+    "অফিস": "প্রতিষ্ঠান", "কোম্পানি": "প্রতিষ্ঠান", "ফ্যাক্টরি": "কারখানা",
+}
+
+
+def fold(s: str) -> str:
+    for a, b in _FOLD:
+        s = s.replace(a, b)
+    return s
+
+
+GLOSSARY = {fold(nfc(k)): fold(nfc(v)) for k, v in _GLOSSARY_RAW.items() if k != v}
+
+
 def stem(token: str) -> str:
     for suf in _SUFFIXES:
         if token.endswith(suf) and len(token) - len(suf) >= 3:
@@ -103,10 +133,15 @@ def stem(token: str) -> str:
     return token
 
 
-def tokenize(text: str, stem_tokens: bool = True, drop_stopwords: bool = True) -> list[str]:
-    """Tokens for BM25 and lexical metrics. Number words and Bangla digits become ASCII digits."""
+def tokenize(text: str, stem_tokens: bool = True, drop_stopwords: bool = True,
+             expand: bool = False) -> list[str]:
+    """Tokens for BM25 and lexical metrics. Number words and Bangla digits become ASCII digits.
+    With stem_tokens, spelling variants are folded (মজুরী = মজুরি). With expand (queries only),
+    everyday words also add the Act's term (ওভারটাইম -> অধিকাল)."""
     t = to_ascii_digits(normalize(text)).lower()
     t = _ZW_JOINERS.sub("", t)
+    if stem_tokens:
+        t = fold(t)
     out: list[str] = []
     for tok in _TOKEN.findall(t):
         tok = tok.strip(".")
@@ -117,10 +152,14 @@ def tokenize(text: str, stem_tokens: bool = True, drop_stopwords: bool = True) -
             continue
         if drop_stopwords and tok in _STOPWORDS:
             continue
+        if expand and tok in GLOSSARY:
+            out.append(stem(GLOSSARY[tok]))
         if stem_tokens and not tok[0].isdigit():
             tok = stem(tok)
             if tok in NUM_WORDS:
                 tok = str(NUM_WORDS[tok])
+            elif expand and tok in GLOSSARY:
+                out.append(stem(GLOSSARY[tok]))
         out.append(tok)
     return out
 

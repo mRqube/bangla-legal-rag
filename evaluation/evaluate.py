@@ -147,6 +147,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--retrieval-only", action="store_true", help="no LLM calls")
     ap.add_argument("--no-judge", action="store_true", help="answers, but skip the LLM judge")
+    ap.add_argument("--update-readme", action="store_true",
+                    help="copy the report's tables into README.md between the RESULTS markers")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -177,6 +179,21 @@ def main() -> None:
     report = out / f"REPORT{suffix}.md"
     write_report(summaries, report, args.retrieval_only)
     print(f"\nReport written to {report}")
+    if args.update_readme:
+        update_readme(report, "RETRIEVAL" if args.retrieval_only else "RESULTS")
+
+
+def update_readme(report: Path, tag: str, readme: Path = Path("README.md")) -> None:
+    start, end = f"<!-- {tag}:START -->", f"<!-- {tag}:END -->"
+    text = readme.read_text(encoding="utf-8")
+    if start not in text or end not in text:
+        print(f"README has no {start} ... {end} markers; skipped")
+        return
+    body = report.read_text(encoding="utf-8").split("\n", 2)[2].strip()  # drop the H1
+    pre, rest = text.split(start, 1)
+    post = rest.split(end, 1)[1]
+    readme.write_text(f"{pre}{start}\n{body}\n{end}{post}", encoding="utf-8")
+    print(f"README.md updated ({tag})")
 
 
 if __name__ == "__main__":

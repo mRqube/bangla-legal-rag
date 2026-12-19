@@ -1,0 +1,13 @@
+{
+  "config": "kw_baseline",
+  "k": 4,
+  "n": 72,
+  "n_answerable": 66,
+  "n_unanswerable": 6,
+  "retrieval_basis": [
+    "sections"
+  ],
+  "hit@1": 0.5151515151515151,
+  "hit@k": 0.803030303030303,
+  "mrr": 0.6388888888888888
+}

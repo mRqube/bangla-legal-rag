@@ -1,180 +1,173 @@
 # বাংলা আইনি নথি সহকারী: Bangla Legal RAG, with evaluation
 
-A chatbot that answers questions **in Bangla** from real legal documents (starting with the
-Bangladesh Labour Act 2006, বাংলাদেশ শ্রম আইন ২০০৬) and cites the **exact page and section** for
-every claim. It comes with a 72-question Bangla test set and an evaluation harness that measures
-accuracy before and after each improvement.
-
-> **Status:** fill in the Results table below after your first evaluation run. Don't publish
-> numbers you haven't measured.
+A chatbot that answers questions **in Bangla** from official legal text (starting with the
+Bangladesh Labour Act 2006, বাংলাদেশ শ্রম আইন ২০০৬, as amended) and cites the **exact section
+(ধারা), and the page when the source is a PDF**, for every claim. It ships with a 72-question
+Bangla test set checked against the official text, and an evaluation harness that measures each
+improvement separately.
 
 ## Results
 
-| Config | Answer accuracy | Citation accuracy | Hit@5 | Abstains when it should |
-|---|---|---|---|---|
-| baseline | _run it_ | | | |
-| improved | | | | |
+### Retrieval, keyword search only (measured)
 
-`python -m evaluation.evaluate` writes this table to `results/REPORT.md`, along with an
-ablation and per-question-type breakdown. Per-question outputs are in `results/<config>.jsonl`;
-read the failures, since that is where the next improvement comes from.
+Measured on the full Act from bdlaws.minlaw.gov.bd (367 sections), 66 answerable questions.
+These configs need no model downloads and no API calls, so anyone can reproduce them in seconds.
+
+<!-- RETRIEVAL:START -->
+Test set: 72 questions (66 answerable, 6 unanswerable).
+Retrieval judged against gold **sections**.
+
+| Config | k | Hit@1 | Hit@k | MRR |
+|---|---|---|---|---|
+| kw_baseline | 4 | 51.5% | 80.3% | 63.9% |
+| kw_improved | 4 | 71.2% | 89.4% | 78.4% |
+
+**hit@k: kw_baseline 80.3% → kw_improved 89.4% (+9.1 points)**
+<!-- RETRIEVAL:END -->
+
+`kw_baseline` is per-page 1000-character chunks with plain BM25. `kw_improved` adds section-aware
+chunks with titles, Bangla normalisation, spelling-variant folding, a light stemmer, number-word
+mapping and a small everyday-to-legal glossary. The 7 questions it still misses need matching
+by meaning (e.g. "'শিশু' কাকে বলে?" against the definitions section), which is what the
+embedding and reranker steps below are for.
+
+### Full pipeline: answer accuracy (run `evaluation.evaluate --update-readme` to fill)
+
+<!-- RESULTS:START -->
+_Not run yet. Needs a Groq and a Gemini API key (both free). See Quick start._
+<!-- RESULTS:END -->
+
+**A note on honesty:** the title-header fix, the spelling folding and the glossary were found by
+reading retrieval failures on this same test set. For an unbiased final number, write 20 new
+questions you haven't looked at during development and report accuracy on those separately.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  A[PDF / HTML] --> B[Extract + Bijoy check + OCR fallback]
-  B --> C[Normalise Bangla]
-  C --> D[Section-aware chunks<br/>page numbers kept]
+  A[bdlaws HTML / PDF] --> B[Extract + Bijoy check + OCR fallback]
+  B --> C[Normalise Bangla<br/>strip amendment markers]
+  C --> D[Section-aware chunks<br/>title + ধারা + page kept]
   D --> E[(ChromaDB<br/>bge-m3)]
-  D --> F[BM25<br/>Bangla stemmer]
+  D --> F[BM25<br/>folding + stemmer + glossary]
   Q[Question] --> E & F
   E & F --> G[RRF fusion] --> H[Cross-encoder rerank]
   H --> I[LLM, strict Bangla prompt<br/>cite as 1, 2]
-  I --> J[Map cite to chunk to page]
+  I --> J[Map cite to chunk to ধারা/page]
   J --> K[FastAPI /ask]
 ```
 
-## What the improvements are (and why each one should help)
+## What the improvements are
 
 Each config in `app/configs.py` changes one thing, so the ablation shows what each step is worth.
 
 | Step | Change | The Bangla-specific problem it targets |
 |---|---|---|
-| `baseline` | Per-page 1000-char chunks, multilingual MiniLM, top-4, naive prompt | What a typical tutorial does |
-| `v1_section` | Split at section headings (`১০০। …`), sentence windows on the danda, drop the table of contents, normalise text | Fixed chunks cut sections in half; TOC lines (`১০০। দৈনিক কর্মঘণ্টা`) match questions but contain no answer; bdlaws uses `৷` (U+09F7) instead of `।` |
+| `baseline` | 1000-char chunks, multilingual MiniLM, top-4, naive prompt | What a typical tutorial does |
+| `v1_section` | Split at section headings, sentence windows on the danda, keep the section title in every chunk, drop the table of contents, normalise text | Fixed chunks cut sections in half; bdlaws puts titles on a separate line and marks amendments as `61[...]`, which hides headings like `138[৯০ক।` |
 | `v2_bge_m3` | `BAAI/bge-m3` embeddings | Small multilingual embedders are weak on Bangla |
-| `v3_hybrid` | + BM25 with a light Bangla stemmer and number-word mapping, fused with RRF | The law writes "আটচল্লিশ ঘণ্টা"; users type "৪৮ ঘণ্টা". Inflections (শ্রমিক / শ্রমিকের / শ্রমিকদের) break exact matching |
-| `v4_rerank` | + `bge-reranker-v2-m3` cross-encoder over the top 20 | Good chunk retrieved at rank 8 never reaches the LLM |
-| `improved` | + strict Bangla prompt: cite `[n]`, fixed abstain sentence, copy numbers verbatim | The model invents page numbers; it answers from its own memory when the context is silent |
+| `v3_hybrid` | + BM25 with spelling folding, stemmer, number words and glossary, fused with RRF | The Act writes মজুরী, চাকুরী, আটচল্লিশ, অধিকাল; people type মজুরি, চাকরি, ৪৮, ওভারটাইম |
+| `v4_rerank` | + `bge-reranker-v2-m3` over the top 20 | The right section retrieved at rank 8 never reaches the LLM |
+| `improved` | + strict Bangla prompt: cite `[n]`, fixed abstain sentence, copy numbers verbatim | The model invents page numbers; it answers from memory when the context is silent |
 
-The citation design matters most: the model never writes page numbers. It cites `[২]`, and the
-code maps that to the chunk and its page, so a citation can be wrong but it can't be invented.
+The model never writes page or section numbers itself. It cites `[২]`, and the code maps that to
+the chunk, so a citation can be wrong but it can't be invented.
 
-## Evaluation methodology
+## Test set
 
-**Test set:** `evaluation/testset.jsonl`, 72 questions on the Labour Act:
-43 numeric (hours, days, percentages), 16 factual, 3 comparison (two sections at once),
-4 paraphrase (everyday wording: "জ্বর হলে কত দিন ছুটি?"), and 6 unanswerable questions that
-check whether the bot refuses to make something up.
+`evaluation/testset.jsonl`: 72 questions, every answer checked against the official text on
+bdlaws.minlaw.gov.bd on 2026-12-20 (`"verified": true`). 43 numeric, 16 factual,
+3 comparison, 4 everyday-wording paraphrases, and 6 unanswerable questions that check whether
+the bot refuses to make things up.
 
-**Metrics** (`evaluation/metrics.py`, `evaluation/judge.py`):
+The checking mattered: 13 answers drafted from memory were out of date. The Act has since been
+amended, so maternity benefit is now 60 + 60 days (it used to be 8 + 8 weeks), festival leave is
+13 days (it used to be 11), lay-off compensation needs 3 months' service, and trade-union
+registration uses a fixed member count by workplace size. **If the Act changes again, re-check
+the answers.**
 
-- **Answer accuracy:** an LLM judge (different provider from the answer model) grades each answer
-  correct / partial / incorrect against the gold answer (1 / 0.5 / 0). Abstaining on an
-  answerable question counts as incorrect.
-- **Number recall:** share of numbers in the gold answer that appear in the prediction (digits
-  and Bangla number words treated as equal). Cheap, deterministic, and closely tied to legal correctness.
-- **Citation accuracy:** does the answer cite at least one gold page?
-- **Hit@1 / Hit@k / MRR:** is a gold page among the retrieved chunks? Measured against gold
-  **pages**, not sections, so the baseline (which doesn't know sections) is judged fairly.
+## Metrics
+
+- **Answer accuracy:** an LLM judge (a different provider from the answer model) grades each
+  answer correct / partial / incorrect against the gold answer (1 / 0.5 / 0). Abstaining on an
+  answerable question counts as incorrect. Check the judge with `scripts/hand_grade.py`.
+- **Number recall:** share of the gold answer's numbers found in the prediction (৮ = আট = 8).
+- **Citation accuracy:** does the answer cite a gold section (or page)?
+- **Hit@1 / Hit@k / MRR:** is a gold section among the retrieved chunks? Every config, the
+  baseline included, knows each chunk's section, so the comparison is fair.
 - **Abstention:** refuses on unanswerable questions; doesn't refuse on answerable ones.
-
-**Validate the judge:** hand-grade 20 random answers and report how often you agree with the judge.
-One line in the README ("judge agreed with manual grading on 18/20") makes the numbers credible.
 
 ## Quick start
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env            # add GROQ_API_KEY and GOOGLE_API_KEY (both free)
 pytest -q                       # offline tests, no keys needed
-```
 
-### 1. Get the document
+# 1. get the official text (Unicode Bangla, includes all amendments)
+python -m scripts.fetch_bdlaws
 
-Put the Act in `data/raw/`. **Check the text layer first:** many Bangladesh government PDFs use
-legacy Bijoy/SutonnyMJ fonts, so extracted text comes out as `evsjv‡`k kÖg AvBb`. The loader
-detects this and warns you. Options, best first:
+# 2. keyword-only check: seconds, no downloads, no API calls
+python -m scripts.build_index --config kw_baseline kw_improved
+python -m evaluation.evaluate --configs kw_baseline kw_improved --retrieval-only
 
-1. Open the act on **bdlaws.minlaw.gov.bd** (Unicode Bangla) and print it to PDF from your browser.
-   You get Unicode text *and* page numbers.
-2. Use an official Unicode PDF if you find one.
-3. Install Tesseract with the `ben` language pack and `pytesseract`: the loader OCRs bad pages.
-
-Saved HTML pages also work (`.html`), but they have no pages, so citations fall back to sections.
-
-### 2. Make the test set's gold pages match your PDF
-
-The gold answers cite **sections**. Page numbers depend on which PDF you use, so fill them in:
-
-```bash
-python -m scripts.locate_sections --pdf data/raw/labour_act_2006.pdf
-```
-
-Then **verify every item against the official text** and set `"verified": true`.
-The questions and answers were drafted from the Act as amended up to 2018. Items marked
-`"confidence": "medium"` touch amended provisions (compensation amounts, union thresholds,
-death benefit) and need the closest check. A wrong gold answer silently corrupts your accuracy numbers.
-
-### 3. Build indexes and evaluate
-
-```bash
+# 3. full pipeline (downloads ~3 GB of models the first time)
 python -m scripts.build_index --config baseline improved
+python -m evaluation.evaluate --configs baseline improved --update-readme
 
-# free: retrieval metrics only, no API calls. Iterate on retrieval here.
-python -m evaluation.evaluate --configs baseline improved --retrieval-only
+# 4. check the judge on 20 answers, and put the agreement rate in this README
+python -m scripts.hand_grade --config improved
 
-# full: answers + judge
-python -m evaluation.evaluate --configs baseline improved
-
-# ablation (build with --all first)
-python -m evaluation.evaluate --configs baseline v1_section v2_bge_m3 v3_hybrid v4_rerank improved
-```
-
-**Quota budget:** one full run of 72 questions uses about 72 answer calls and 66 judge calls per
-config. Groq's free tier allows roughly 1,000 requests a day, so baseline + improved fits easily;
-the six-config ablation is about 830 calls, so split answer (Groq) and judge (Gemini) as
-`.env.example` does. All calls are cached in `.cache/llm.sqlite`, so re-runs are free unless a
-prompt changes.
-
-No GPU? `bge-m3` + the reranker run on CPU but are slow to index. Use the `improved_light`
-config (multilingual-e5-base + a small mMiniLM reranker).
-
-### 4. Run the app
-
-```bash
+# 5. run the app
 uvicorn app.api:app --reload      # http://localhost:8000
-python -m scripts.ask "বছরে কত দিন উৎসব ছুটি পাওয়া যায়?"
 ```
 
-`POST /ask {"question": "..."}` returns the answer, the citations (file, page, section, snippet),
-the retrieved chunks and an `abstained` flag.
+**Ablation:** `python -m scripts.build_index --all`, then evaluate
+`baseline v1_section v2_bge_m3 v3_hybrid v4_rerank improved`. That's about 830 LLM calls, so the
+default `.env` sends answers to Groq and grading to Gemini to stay inside the free daily limits.
+Every call is cached in `.cache/llm.sqlite`, so re-runs are free unless a prompt changes.
+
+**No GPU?** Use the `improved_light` config (multilingual-e5-base + a small mMiniLM reranker).
+
+**Page-number citations:** the bdlaws HTML has sections but no pages. For page citations, save
+the act as PDF (browser → Print → Save as PDF) into `data/raw/` instead, then run
+`python -m scripts.locate_sections --pdf data/raw/<file>.pdf` to fill each question's gold pages.
+Many government PDFs use legacy Bijoy fonts; the loader detects this and falls back to OCR if
+Tesseract with the `ben` language pack is installed.
+
+## API
+
+`POST /ask {"question": "..."}` returns the answer, the citations (source, section, title,
+page, snippet), the retrieved chunks and an `abstained` flag.
 
 ## Project layout
 
 ```
 app/
-  normalize.py   Bangla NFC, danda fix, digits, number words, stemmer, Bijoy detection
-  ingest.py      PDF (PyMuPDF + OCR fallback), HTML, TXT loaders
-  chunking.py    fixed (baseline) and section-aware chunkers with page tracking
+  normalize.py   Bangla NFC, danda, amendment markers, digits, number words, spelling folding,
+                 glossary, stemmer, Bijoy detection
+  ingest.py      HTML (split by section), PDF (PyMuPDF + OCR fallback), TXT loaders
+  chunking.py    fixed (baseline) and section-aware chunkers, keeping titles, sections and pages
   retriever.py   ChromaDB dense, BM25, RRF, cross-encoder rerank, index build/load
   llm.py         Groq / Gemini via LangChain, throttling, retries, disk cache
   prompts.py     baseline and strict prompts, citation parsing, abstention detection
   rag.py         the pipeline
   api.py         FastAPI + a small Bangla web UI (static/index.html)
-  configs.py     baseline, ablation steps, improved
-evaluation/
-  testset.jsonl  72 Bangla questions with gold answers and sections
-  metrics.py     hit@k, MRR, number recall, token F1, citation accuracy
-  judge.py       LLM-as-judge
-  evaluate.py    runner + markdown report
-scripts/         build_index, locate_sections, ask
-tests/           offline tests (fake LLM, no downloads)
+  configs.py     baseline, ablation steps, improved, keyword-only pair
+evaluation/      testset.jsonl, metrics, LLM judge, runner + report
+scripts/         fetch_bdlaws, build_index, locate_sections, hand_grade, ask
+tests/           offline tests, including real bdlaws formatting
 ```
 
 ## Extending it
 
-- **More documents:** drop DIU rules or government circulars into `data/raw/`, write 20–30
-  questions per document, and report accuracy per document. Circulars without numbered sections
-  fall back to sentence-window chunks automatically.
-- **Next improvements to measure:** query rewriting for colloquial Bangla, answer
-  self-verification (does every number appear in a cited chunk?), and a Banglish
-  (romanised Bangla) question subset.
-- **Deploy:** Hugging Face Spaces or Render free tier; build the index at startup or commit it.
+- **More documents:** add DIU rules or government circulars to `data/raw/`, write 20–30
+  questions per document, and report accuracy per document.
+- **Next improvements to measure:** query rewriting for colloquial Bangla, checking that every
+  number in an answer appears in a cited chunk, and a Banglish (romanised) question subset.
+- **Deploy:** Hugging Face Spaces or Render free tier.
 
 ## Disclaimer
 
-Not legal advice. The Act has been amended several times (2009, 2010, 2013, 2018); always check
-the current official text.
+Not legal advice. Always check the current official text.

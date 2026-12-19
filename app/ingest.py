@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from .normalize import looks_like_legacy_encoding
+from .normalize import looks_like_legacy_encoding, normalize
 from .schema import Page
 
 log = logging.getLogger(__name__)
@@ -60,7 +60,18 @@ def load_html(path: str | Path) -> list[Page]:
     soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
     for tag in soup(["script", "style", "nav", "header", "footer", "noscript"]):
         tag.decompose()
-    return [Page(source=path.name, page=None, text=soup.get_text("\n"))]
+    text = normalize(soup.get_text("\n"))
+    # One Page per section, so every chunker (the fixed baseline too) knows each chunk's ধারা.
+    from .chunking import SECTION_RE
+
+    marks = list(SECTION_RE.finditer(text))
+    if not marks:
+        return [Page(source=path.name, page=None, text=text)]
+    pages = [Page(source=path.name, page=None, text=text[: marks[0].start()])]
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        pages.append(Page(source=path.name, page=None, text=text[m.start():end], section=m.group(1)))
+    return pages
 
 
 def load_txt(path: str | Path) -> list[Page]:

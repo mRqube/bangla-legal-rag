@@ -21,7 +21,7 @@ from app.normalize import normalize
 
 
 def find_section_pages(pages, section: str) -> list[int]:
-    pat = re.compile(rf"(?m)^[ \t]*{re.escape(section)}[ \t]*।(.{{0,200}})", re.S)
+    pat = re.compile(rf"(?m)^[ \t]*(?:[0-9]{{1,3}}\[[ \t]*)?{re.escape(section)}[ \t]*।(.{{0,200}})", re.S)
     hits = []
     for p in pages:
         for m in pat.finditer(p.text):
@@ -32,7 +32,7 @@ def find_section_pages(pages, section: str) -> list[int]:
     start = hits[-1]
     # does the section continue on the next page? (no new heading before the next page's text)
     nxt = next((p for p in pages if p.page == start + 1), None)
-    head = re.compile(r"(?m)^[ \t]*[০-৯]{1,3}[ক-ঘ]?[ \t]*।")
+    head = re.compile(r"(?m)^[ \t]*(?:[0-9]{1,3}\[[ \t]*)?[০-৯]{1,3}[ক-ঘ]?[ \t]*।")
     if nxt is not None:
         cur = next(p for p in pages if p.page == start)
         tail = cur.text[cur.text.rfind(f"{section}।"):] if f"{section}।" in cur.text else ""

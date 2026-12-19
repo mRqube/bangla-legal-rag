@@ -56,7 +56,12 @@ LIGHT = replace(IMPROVED, name="improved_light", embedding_model="intfloat/multi
                 query_prefix="query: ", passage_prefix="passage: ",
                 reranker_model="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
 
-CONFIGS = {c.name: c for c in [BASELINE, V1_SECTION, V2_EMBED, V3_HYBRID, V4_RERANK, IMPROVED, LIGHT]}
+# Keyword-only pair: no model downloads, no API calls. A quick check that runs anywhere.
+KW_BASELINE = replace(BASELINE, name="kw_baseline", use_dense=False, use_bm25=True, bm25_stem=False)
+KW_IMPROVED = replace(V3_HYBRID, name="kw_improved", use_dense=False)
+
+CONFIGS = {c.name: c for c in [BASELINE, V1_SECTION, V2_EMBED, V3_HYBRID, V4_RERANK, IMPROVED, LIGHT,
+                                KW_BASELINE, KW_IMPROVED]}
 
 
 def get_config(name: str) -> PipelineConfig:
