@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+from pathlib import Path
 
 from app.configs import CONFIGS, get_config
 from app.ingest import load_directory
@@ -19,6 +20,7 @@ def main() -> None:
     ap.add_argument("--all", action="store_true", help="every config (shared indexes built once)")
     ap.add_argument("--docs", default="data/raw")
     ap.add_argument("--index-root", default="indexes")
+    ap.add_argument("--skip-existing", action="store_true", help="keep indexes that are already built")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -27,6 +29,11 @@ def main() -> None:
     built: set[str] = set()
     for name in names:
         cfg = get_config(name)
+        d = Path(args.index_root) / cfg.index_key()
+        if args.skip_existing and (d / "chunks.jsonl").exists() and (not cfg.use_dense or (d / "chroma").exists()):
+            print(f"{name}: index exists, skipped ({d})")
+            built.add(cfg.index_key())
+            continue
         if cfg.index_key() in built:
             print(f"{name}: shares index {cfg.index_key()}")
             continue

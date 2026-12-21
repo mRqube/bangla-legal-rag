@@ -42,7 +42,7 @@ if not exist data\raw\bangladesh_labour_act_2006.html (
 )
 
 REM --- 4. Indexes (downloads about 3 GB of models the first time) -----------------
-%PY% -m scripts.build_index --config kw_baseline kw_improved baseline improved
+%PY% -m scripts.build_index --config kw_baseline kw_improved baseline improved --skip-existing
 if errorlevel 1 ( echo Index build failed. & pause & exit /b 1 )
 
 REM --- 5. Evaluation ---------------------------------------------------------------
