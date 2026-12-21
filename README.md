@@ -99,6 +99,14 @@ the answers.**
 
 ## Quick start
 
+**Windows, one click:** put your two free keys in `.env` (Groq: console.groq.com/keys,
+Gemini: aistudio.google.com/apikey), then double-click `run_windows.bat`. It creates a virtual
+environment, installs everything, runs the tests, downloads the Act, builds the indexes, runs
+both evaluations and writes the results into this README. If it stops partway (for example a
+daily quota), run it again: finished answers are cached.
+
+**Step by step (any OS):**
+
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
