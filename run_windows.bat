@@ -31,6 +31,10 @@ if errorlevel 1 ( echo Package install failed. & pause & exit /b 1 )
 %PY% -m pytest -q -p no:cacheprovider
 if errorlevel 1 ( echo Offline tests failed. & pause & exit /b 1 )
 
+REM --- 2b. Check keys and model names with one tiny call each ----------------
+%PY% -m scripts.check_llm
+if errorlevel 1 ( echo Fix the problem above, then run this file again. & pause & exit /b 1 )
+
 REM --- 3. Official text of the Act -------------------------------------------------
 if not exist data\raw\bangladesh_labour_act_2006.html (
   %PY% -m scripts.fetch_bdlaws

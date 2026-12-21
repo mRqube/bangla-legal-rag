@@ -1,4 +1,4 @@
-"""Free-tier LLM client: Groq (Llama 3.3 70B) or Google Gemini Flash, through LangChain.
+"""Free-tier LLM client: Groq (gpt-oss-120b by default) or Google Gemini Flash, through LangChain.
 
 Free tiers have small per-minute and per-day quotas, so every call is
 * throttled to a requests-per-minute budget,
@@ -18,7 +18,9 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-DEFAULT_MODELS = {"groq": "llama-3.3-70b-versatile", "gemini": "gemini-2.5-flash"}
+# Free-tier models change often: Groq shut down llama-3.3-70b-versatile on 2026-08-16.
+# Override with LLM_MODEL / JUDGE_MODEL in .env; `python -m scripts.check_llm` tests both.
+DEFAULT_MODELS = {"groq": "openai/gpt-oss-120b", "gemini": "gemini-flash-latest"}
 
 
 class LLMClient:
@@ -41,7 +43,8 @@ class LLMClient:
             if self.provider == "groq":
                 from langchain_groq import ChatGroq
 
-                self._llm = ChatGroq(model=self.model, temperature=self.temperature, max_retries=0)
+                self._llm = ChatGroq(model=self.model, temperature=self.temperature, max_retries=0,
+                                     reasoning_format="hidden" if "gpt-oss" in self.model else None)
             elif self.provider == "gemini":
                 from langchain_google_genai import ChatGoogleGenerativeAI
 
