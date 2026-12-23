@@ -15,12 +15,13 @@ from app.llm import LLMClient
 def main() -> int:
     load_dotenv()
     checks = [("answers", os.getenv("LLM_PROVIDER", "groq"), os.getenv("LLM_MODEL") or None),
-              ("judge", os.getenv("JUDGE_PROVIDER", "gemini"), os.getenv("JUDGE_MODEL") or None)]
+              ("judge", os.getenv("JUDGE_PROVIDER", "groq"), os.getenv("JUDGE_MODEL") or None)]
     ok = True
     for role, provider, model in checks:
-        client = LLMClient(provider=provider, model=model, cache_path=".cache/check.sqlite")
+        client = LLMClient(provider=provider, model=model, cache_path=".cache/check.sqlite",
+                           role="judge" if role == "judge" else "answer")
         try:
-            out = client.llm.invoke("Reply with the single word: ঠিক আছে").content
+            out = client.complete("Reply with the single word: OK", "ঠিক আছে?")
             print(f"OK   {role}: {provider} / {client.model} -> {str(out)[:40]!r}")
         except Exception as e:  # show the provider's own message
             ok = False

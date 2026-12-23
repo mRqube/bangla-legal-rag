@@ -11,8 +11,6 @@ REM --- 1. API keys ------------------------------------------------------------
 if not exist .env copy .env.example .env >nul
 findstr /r /c:"^GROQ_API_KEY=..*" .env >nul
 if errorlevel 1 goto :needkeys
-findstr /r /c:"^GOOGLE_API_KEY=..*" .env >nul
-if errorlevel 1 goto :needkeys
 
 REM --- 2. Python environment -------------------------------------------------------
 if not exist .venv\Scripts\python.exe (
@@ -48,7 +46,8 @@ if errorlevel 1 ( echo Index build failed. & pause & exit /b 1 )
 REM --- 5. Evaluation ---------------------------------------------------------------
 %PY% -m evaluation.evaluate --configs kw_baseline kw_improved --retrieval-only --update-readme
 %PY% -m evaluation.evaluate --configs baseline improved --update-readme
-if errorlevel 1 ( echo Evaluation stopped. Re-run this file: finished answers are cached. & pause & exit /b 1 )
+if errorlevel 2 ( echo. & echo Free daily limit reached. Progress is saved: run this file again later, it continues where it stopped. & pause & exit /b 2 )
+if errorlevel 1 ( echo Evaluation stopped with an error. Re-run this file: finished answers are cached. & pause & exit /b 1 )
 
 echo.
 echo ============================================================
@@ -64,7 +63,7 @@ exit /b 0
 echo.
 echo Your API keys are missing. Notepad will open .env:
 echo   paste your Groq key after   GROQ_API_KEY=
-echo   paste your Gemini key after GOOGLE_API_KEY=
+echo   (a Gemini key after GOOGLE_API_KEY= is optional)
 echo Save, close Notepad, and run this file again.
 start notepad .env
 pause

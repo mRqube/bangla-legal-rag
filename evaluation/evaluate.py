@@ -15,6 +15,7 @@ import argparse
 import json
 import logging
 import os
+import sys
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -22,11 +23,15 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app.configs import get_config
+from app.llm import DailyLimitReached
 from app.retriever import load_retriever
 
 from .metrics import citation_correct, first_hit_rank, mean, number_recall, relevance_key, token_f1
 
 log = logging.getLogger("evaluate")
+
+
+JUDGE_BATCH = 6
 
 
 def load_testset(path: str | Path) -> list[dict]:
@@ -66,13 +71,25 @@ def evaluate_config(name: str, items: list[dict], index_root: str, retrieval_onl
                 if res["abstained"]:
                     row.update(score=0.0, verdict="incorrect", reason="abstained")
                 elif judge_llm is not None:
-                    from .judge import judge
-                    row.update(judge(judge_llm, item["question"], item["answer"], pred))
+                    row["_pred"] = pred
         if not unans:
             rank = first_hit_rank(item, retrieved)
             row.update(hit_rank=rank, retrieved=[r.get("pages") or r.get("section") for r in retrieved])
         rows.append(row)
         log.info("[%s] %d/%d %s", name, i, len(items), item["id"])
+
+    if judge_llm is not None:
+        from .judge import judge_batch
+        todo = [r for r in rows if "_pred" in r]
+        for j in range(0, len(todo), JUDGE_BATCH):
+            group = todo[j:j + JUDGE_BATCH]
+            verdicts = judge_batch(judge_llm, [{"id": r["id"], "question": r["question"], "gold": r["gold"],
+                                                "pred": r["_pred"]} for r in group])
+            for r in group:
+                r.update(verdicts[r["id"]])
+            log.info("[%s] graded %d/%d", name, min(j + JUDGE_BATCH, len(todo)), len(todo))
+        for r in rows:
+            r.pop("_pred", None)
     return rows, summarize(name, rows, cfg.k, retrieval_only)
 
 
@@ -90,6 +107,7 @@ def summarize(name: str, rows: list[dict], k: int, retrieval_only: bool) -> dict
     if not retrieval_only:
         s.update({
             "accuracy": mean([r.get("score") for r in ans]),
+            "n_graded": sum(r.get("score") is not None for r in ans),
             "number_recall": mean([r.get("number_recall") for r in ans]),
             "token_f1": mean([r.get("token_f1") for r in ans]),
             "citation_accuracy": mean([r.get("citation_correct") for r in ans]),
@@ -161,14 +179,19 @@ def main() -> None:
         from app.llm import LLMClient
         llm = LLMClient()
         if not args.no_judge:
-            judge_llm = LLMClient(provider=os.getenv("JUDGE_PROVIDER", "gemini"),
+            judge_llm = LLMClient(provider=os.getenv("JUDGE_PROVIDER", "groq"),
                                   model=os.getenv("JUDGE_MODEL") or None,
-                                  rpm=int(os.getenv("JUDGE_RPM", "10")))
+                                  rpm=int(os.getenv("JUDGE_RPM", "8")), role="judge")
 
     summaries = []
     suffix = "_retrieval" if args.retrieval_only else ""
     for name in args.configs:
-        rows, summary = evaluate_config(name, items, args.index_root, args.retrieval_only, llm, judge_llm)
+        try:
+            rows, summary = evaluate_config(name, items, args.index_root, args.retrieval_only, llm, judge_llm)
+        except DailyLimitReached as e:
+            print(f"\n{e}\nEverything answered so far is saved in .cache/llm.sqlite. "
+                  "Run the same command again later and it continues where it stopped.")
+            sys.exit(2)
         with open(out / f"{name}{suffix}.jsonl", "w", encoding="utf-8") as f:
             for r in rows:
                 f.write(json.dumps(r, ensure_ascii=False) + "\n")

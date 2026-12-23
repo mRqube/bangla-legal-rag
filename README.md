@@ -88,7 +88,7 @@ the answers.**
 
 ## Metrics
 
-- **Answer accuracy:** an LLM judge (a different provider from the answer model) grades each
+- **Answer accuracy:** an LLM judge (Qwen, a different model family from the gpt-oss answer model) grades each
   answer correct / partial / incorrect against the gold answer (1 / 0.5 / 0). Abstaining on an
   answerable question counts as incorrect. Check the judge with `scripts/hand_grade.py`.
 - **Number recall:** share of the gold answer's numbers found in the prediction (৮ = আট = 8).
@@ -99,11 +99,16 @@ the answers.**
 
 ## Quick start
 
-**Windows, one click:** put your two free keys in `.env` (Groq: console.groq.com/keys,
-Gemini: aistudio.google.com/apikey), then double-click `run_windows.bat`. It creates a virtual
-environment, installs everything, runs the tests, downloads the Act, builds the indexes, runs
-both evaluations and writes the results into this README. If it stops partway (for example a
-daily quota), run it again: finished answers are cached.
+**Windows, one click:** put a free Groq key (console.groq.com/keys) in `.env`, then double-click
+`run_windows.bat`. It creates a virtual environment, installs everything, runs the tests, checks
+the key and models, downloads the Act, builds the indexes, runs both evaluations and writes the
+results into this README.
+
+**Free-tier budget:** Groq's free plan allows about 100 requests a day per model. A full run is
+144 answers (72 questions × 2 configs) from the answer model plus about 24 batched grading calls
+from the judge model, so it finishes in two sessions: when the daily limit is hit the run stops
+with a clear message, and running it again later continues where it stopped (every reply is
+cached in `.cache/llm.sqlite`).
 
 **Step by step (any OS):**
 
@@ -132,9 +137,9 @@ uvicorn app.api:app --reload      # http://localhost:8000
 ```
 
 **Ablation:** `python -m scripts.build_index --all`, then evaluate
-`baseline v1_section v2_bge_m3 v3_hybrid v4_rerank improved`. That's about 830 LLM calls, so the
-default `.env` sends answers to Groq and grading to Gemini to stay inside the free daily limits.
-Every call is cached in `.cache/llm.sqlite`, so re-runs are free unless a prompt changes.
+`baseline v1_section v2_bge_m3 v3_hybrid v4_rerank improved`. That's about 430 answers, so about
+five days on the free plan (or set `LLM_MODEL` to another model for a separate quota, keeping it
+the same for every config). Configs that retrieve the same chunks reuse cached answers.
 
 **No GPU?** Use the `improved_light` config (multilingual-e5-base + a small mMiniLM reranker).
 
