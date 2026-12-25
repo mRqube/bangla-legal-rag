@@ -31,11 +31,60 @@ mapping and a small everyday-to-legal glossary. The 7 questions it still misses 
 by meaning (e.g. "'শিশু' কাকে বলে?" against the definitions section), which is what the
 embedding and reranker steps below are for.
 
-### Full pipeline: answer accuracy (run `evaluation.evaluate --update-readme` to fill)
+### Full pipeline: answer accuracy (measured)
 
 <!-- RESULTS:START -->
-_Not run yet. Needs a Groq and a Gemini API key (both free). See Quick start._
+Test set: 72 questions (66 answerable, 6 unanswerable).
+Retrieval judged against gold **sections**.
+
+| Config | k | Answer accuracy | Citation accuracy | Number recall | Abstains when it should | Wrongly abstains | Hit@1 | Hit@k | MRR |
+|---|---|---|---|---|---|---|---|---|---|
+| baseline | 4 | 12.1% | 0.0% | 12.3% | 66.7% | 63.6% | 1.5% | 1.5% | 1.5% |
+| improved | 5 | 85.6% | 100.0% | 90.3% | 100.0% | 0.0% | 89.4% | 100.0% | 94.4% |
+
+#### Accuracy by question type
+
+| Config | comparison | factual | numeric | paraphrase |
+|---|---|---|---|---|
+| baseline | 0.0% | 17.6% | 9.5% | 25.0% |
+| improved | 33.3% | 97.1% | 83.3% | 100.0% |
+
+**accuracy: baseline 12.1% → improved 85.6% (+73.5 points)**
 <!-- RESULTS:END -->
+
+Answers: Groq `openai/gpt-oss-120b`, temperature 0. Grades: Groq Qwen (a different model family),
+6 answers per call. Run on 2026-12-25 on a laptop CPU; every answer and grade is in
+`results/baseline.jsonl` and `results/improved.jsonl`.
+
+**How to read these numbers**
+
+- **The baseline embedder can't read Bangla.** `paraphrase-multilingual-MiniLM-L12-v2` found the
+  right section for 1 of 66 questions, so most baseline answers either said "not in the
+  document" (64%) or guessed. That makes the +73.5-point jump look bigger than a fair fight. For
+  a fairer comparison, see the keyword-only table above: a plain BM25 baseline already finds the
+  right section 80% of the time, and the improved keyword pipeline reaches 89%.
+- **Hallucination on out-of-scope questions:** the baseline invented answers to 2 of 6
+  unanswerable questions (it called the income-tax rate "zero" and named a minister as having
+  introduced the Act; neither is in the Act). The improved pipeline refused all 6, and never
+  refused an answerable question.
+- **Citation accuracy** counts an answer as correctly cited when at least one cited chunk is from a
+  gold section. The baseline scores 0% because its prompt asks for page numbers and the HTML
+  source has no pages. After the run, the citation parser was fixed to accept gpt-oss's `【১】`
+  brackets, and citation accuracy was recomputed from the saved answers
+  (`scripts/rescore_citations.py`, no new model calls).
+- **Judge check:** _pending — run `python -m scripts.hand_grade --config improved` and report
+  agreement here._ I already spotted one judge error: q041's answer ("the worker gives the
+  employer 60 days' notice") is correct but was graded incorrect.
+
+**What the improved pipeline still gets wrong** (6 incorrect, 7 partial, out of 66)
+
+- **Number words:** in q015 and q062 the model read the Act's "আঠার" (18) as "আট" (8); in q061 it
+  turned "একশত বিশ" (120) into 101. All three had the right section retrieved.
+- **Multi-step procedure:** for the grievance process (q059) it gave the last step (Labour Court)
+  instead of the first (written complaint to the employer).
+- **Comparisons** are the weakest type (33%, only 3 questions): each needs two sections and arithmetic.
+- **Next fix to measure:** write numbers as digits in the context shown to the LLM
+  ("আঠার (১৮)"); the tokenizer already does this for search.
 
 **A note on honesty:** the title-header fix, the spelling folding and the glossary were found by
 reading retrieval failures on this same test set. For an unbiased final number, write 20 new

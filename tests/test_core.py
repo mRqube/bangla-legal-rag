@@ -135,3 +135,8 @@ def test_metrics():
 def test_configs_differ_where_expected():
     assert BASELINE.index_key() != IMPROVED.index_key()
     assert IMPROVED.use_bm25 and IMPROVED.use_rerank and IMPROVED.prompt == "strict"
+
+
+def test_lenticular_brackets_count_as_citations():
+    res = _pipeline("বছরে ১০ দিন নৈমিত্তিক ছুটি পাওয়া যায়【১】।").answer("বছরে কত দিন নৈমিত্তিক ছুটি?")
+    assert res["citations"][0]["section"] == "১১৫" and "【" not in res["answer_text"]

@@ -1,0 +1,27 @@
+{
+  "config": "baseline",
+  "k": 4,
+  "n": 72,
+  "n_answerable": 66,
+  "n_unanswerable": 6,
+  "retrieval_basis": [
+    "sections"
+  ],
+  "hit@1": 0.015151515151515152,
+  "hit@k": 0.015151515151515152,
+  "mrr": 0.015151515151515152,
+  "accuracy": 0.12121212121212122,
+  "n_graded": 66,
+  "number_recall": 0.12264150943396226,
+  "token_f1": 0.1384826299223948,
+  "citation_accuracy": 0.0,
+  "abstain_correct": 0.6666666666666666,
+  "false_abstain": 0.6363636363636364,
+  "overall": 0.16666666666666666,
+  "accuracy_by_type": {
+    "comparison": 0.0,
+    "factual": 0.17647058823529413,
+    "numeric": 0.09523809523809523,
+    "paraphrase": 0.25
+  }
+}

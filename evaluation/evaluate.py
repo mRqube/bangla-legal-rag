@@ -142,7 +142,7 @@ def write_report(summaries: list[dict], out: Path, retrieval_only: bool) -> None
         lines.append(f"| {s['config']} | {s['k']} | " + " | ".join(_fmt(s.get(c[0])) for c in cols) + " |")
     if not retrieval_only:
         types = sorted({t for s in summaries for t in s.get("accuracy_by_type", {})})
-        lines += ["", "## Accuracy by question type", "",
+        lines += ["", "#### Accuracy by question type", "",
                   "| Config | " + " | ".join(types) + " |", "|---|" + "---|" * len(types)]
         for s in summaries:
             lines.append(f"| {s['config']} | " + " | ".join(_fmt(s["accuracy_by_type"].get(t)) for t in types) + " |")

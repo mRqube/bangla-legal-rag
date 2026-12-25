@@ -28,7 +28,7 @@ class RAGPipeline:
         return {
             "question": question,
             "answer": raw,
-            "answer_text": re.sub(r"\[[০-৯0-9,\s]+\]", "", raw).strip(),
+            "answer_text": re.sub(r"[\[【][০-৯0-9,\s]+[\]】]", "", raw).strip(),
             "abstained": is_abstention(raw),
             "cited_pages": sorted(cited_pages),
             "citations": [

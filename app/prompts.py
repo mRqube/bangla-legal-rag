@@ -44,7 +44,7 @@ def build_messages(question: str, chunks: list[Chunk], style: str) -> tuple[str,
     return BASELINE_SYSTEM, f"Context:\n{ctx}\n\nQuestion: {question}\nAnswer:"
 
 
-_BRACKET = re.compile(r"\[([০-৯0-9,\s]+)\]")
+_BRACKET = re.compile(r"[\[【]([০-৯0-9,\s]+)[\]】]")  # gpt-oss writes 【১】
 _PAGE_MENTION = re.compile(r"(?:পৃষ্ঠা|পাতা|page|p\.)\s*(?:নং|নম্বর|no\.?)?\s*[:#]?\s*([০-৯0-9]+)", re.I)
 
 
