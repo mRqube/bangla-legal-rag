@@ -81,8 +81,10 @@ class LLMClient:
                 from langchain_groq import ChatGroq
 
                 reasoning = any(t in self.model for t in ("gpt-oss", "qwen"))
+                effort = os.getenv("LLM_REASONING_EFFORT") if "gpt-oss" in self.model else None
                 self._llm = ChatGroq(model=self.model, temperature=self.temperature, max_retries=0,
-                                     timeout=TIMEOUT_S, reasoning_format="hidden" if reasoning else None)
+                                     timeout=TIMEOUT_S, reasoning_format="hidden" if reasoning else None,
+                                     reasoning_effort=effort or None)
             elif self.provider == "gemini":
                 from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -108,8 +110,11 @@ class LLMClient:
             self._last = time.time()
 
     def _key(self, system: str, user: str) -> str:
-        return hashlib.sha256(json.dumps([self.provider, self.model, self.temperature, system, user],
-                                         ensure_ascii=False).encode()).hexdigest()
+        parts = [self.provider, self.model, self.temperature, system, user]
+        effort = os.getenv("LLM_REASONING_EFFORT") if "gpt-oss" in self.model else None
+        if effort:  # keep fast-mode answers apart from the evaluated ones
+            parts.append(f"effort={effort}")
+        return hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode()).hexdigest()
 
     def complete(self, system: str, user: str) -> str:
         from langchain_core.messages import HumanMessage, SystemMessage

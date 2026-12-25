@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 from pathlib import Path
 
@@ -69,10 +70,10 @@ class BM25Index:
 
 
 class Reranker:
-    def __init__(self, model_name: str):
+    def __init__(self, model_name: str, max_length: int | None = None):
         from sentence_transformers import CrossEncoder
 
-        self.model = CrossEncoder(model_name, max_length=512)
+        self.model = CrossEncoder(model_name, max_length=max_length or int(os.getenv("RERANK_MAX_LENGTH", "512")))
 
     def rerank(self, query: str, chunks: list[Chunk]) -> list[Chunk]:
         if not chunks:
@@ -98,6 +99,7 @@ class Retriever:
         self.cfg, self.chunks = cfg, chunks
         self.by_id = {c.chunk_id: c for c in chunks}
         self.dense, self.bm25, self.reranker = dense, bm25, reranker
+        self.rerank_top = int(os.getenv("RERANK_CANDIDATES", str(cfg.fetch_k)))
         if not (dense or bm25):
             raise ValueError("Retriever needs a dense index, a BM25 index, or both")
 
@@ -113,7 +115,7 @@ class Retriever:
             lists.append([c for c, _ in self.bm25.search(q, n)])
         cands = lists[0] if len(lists) == 1 else rrf(lists)
         if self.reranker:
-            cands = self.reranker.rerank(q, cands[: self.cfg.fetch_k])
+            cands = self.reranker.rerank(q, cands[: self.rerank_top])
         return cands[:k]
 
 

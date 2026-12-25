@@ -24,6 +24,11 @@ STATE: dict = {}
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    try:
+        import torch
+        torch.set_num_threads(os.cpu_count() or 4)
+    except ImportError:
+        pass
     cfg = get_config(os.getenv("PIPELINE_CONFIG", "improved"))
     STATE["pipeline"] = RAGPipeline.load(cfg, os.getenv("INDEX_ROOT", "indexes"))
     yield
