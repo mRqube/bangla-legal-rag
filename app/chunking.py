@@ -17,7 +17,7 @@ from .normalize import normalize
 from .schema import Chunk, Page
 
 # A section heading at the start of a line: Bangla number (optionally ক/খ/গ/ঘ) then a danda.
-SECTION_RE = re.compile(r"(?m)^[ \t]*(?:[0-9]{1,3}\s*\[[ \t]*)?([০-৯]{1,3}[ক-ঘ]?)[ \t]*।")
+SECTION_RE = re.compile(r"(?m)^[ \t]*(?:(?:[0-9]{1,3}\s*)?\[[ \t]*)?([০-৯]{1,3}[ক-ঘ]?)[ \t]*।")
 # bdlaws puts the marginal title on its own line just above the heading.
 _TITLE_LINE = re.compile(r"\n([^\n।;:,(\[\]{}0-9০-৯][^\n।;:]{0,58}[^\n।;:,\-—])\s*$")
 _TITLE_RE = re.compile(r"\s*([^।\n—:]{1,80})")

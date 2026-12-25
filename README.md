@@ -10,7 +10,7 @@ improvement separately.
 
 ### Retrieval, keyword search only (measured)
 
-Measured on the full Act from bdlaws.minlaw.gov.bd (367 sections), 66 answerable questions.
+Measured on the full Act from bdlaws.minlaw.gov.bd (367 sections, amendment footnotes removed), 66 answerable questions.
 These configs need no model downloads and no API calls, so anyone can reproduce them in seconds.
 
 <!-- RETRIEVAL:START -->
@@ -19,10 +19,10 @@ Retrieval judged against gold **sections**.
 
 | Config | k | Hit@1 | Hit@k | MRR |
 |---|---|---|---|---|
-| kw_baseline | 4 | 51.5% | 80.3% | 63.9% |
-| kw_improved | 4 | 71.2% | 89.4% | 78.4% |
+| kw_baseline | 4 | 51.5% | 78.8% | 63.5% |
+| kw_improved | 4 | 71.2% | 89.4% | 78.8% |
 
-**hit@k: kw_baseline 80.3% → kw_improved 89.4% (+9.1 points)**
+**hit@k: kw_baseline 78.8% → kw_improved 89.4% (+10.6 points)**
 <!-- RETRIEVAL:END -->
 
 `kw_baseline` is per-page 1000-character chunks with plain BM25. `kw_improved` adds section-aware
@@ -75,6 +75,13 @@ Answers: Groq `openai/gpt-oss-120b`, temperature 0. Grades: Groq Qwen (a differe
 - **Judge check:** _pending — run `python -m scripts.hand_grade --config improved` and report
   agreement here._ I already spotted one judge error: q041's answer ("the worker gives the
   employer 60 days' notice") is correct but was graded incorrect.
+
+**Found after the run, while testing the app:** bdlaws lists every amendment as a footnote that
+quotes the *replaced* wording (e.g. "'৬০ (ষাট) দিনের' replaced 'আট সপ্তাহের'"), and the loader had
+indexed those footnotes as part of the last section. A question worded the old way ("কত সপ্তাহ?")
+could then retrieve superseded law. The loader now drops the footnotes (`app/ingest.py`). The
+full-pipeline numbers above were measured before this fix; the keyword-only table was re-measured
+after it. To re-measure the full pipeline, run `run_windows.bat` again (it rebuilds the indexes).
 
 **What the improved pipeline still gets wrong** (6 incorrect, 7 partial, out of 66)
 

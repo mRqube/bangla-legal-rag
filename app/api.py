@@ -1,6 +1,7 @@
 """FastAPI service.  Run:  uvicorn app.api:app --reload"""
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,9 @@ from .configs import get_config
 from .rag import RAGPipeline
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(name)s: %(message)s")
+for noisy in ("httpx", "sentence_transformers", "chromadb"):
+    logging.getLogger(noisy).setLevel(logging.WARNING)
 STATE: dict = {}
 
 

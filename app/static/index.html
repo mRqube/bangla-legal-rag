@@ -34,7 +34,7 @@
   <p class="sub">নথি থেকে উত্তর, সঙ্গে সঠিক পৃষ্ঠা ও ধারার উল্লেখ।</p>
   <form id="f"><input id="q" placeholder="যেমন: বছরে কত দিন নৈমিত্তিক ছুটি পাওয়া যায়?" autocomplete="off"><button id="b">জিজ্ঞেস করুন</button></form>
   <div class="examples">
-    <button type="button">প্রসূতি ছুটি কত সপ্তাহ?</button>
+    <button type="button">প্রসূতি কল্যাণ সুবিধা কত দিনের জন্য?</button>
     <button type="button">ওভারটাইমের মজুরি কোন হারে দিতে হয়?</button>
     <button type="button">স্থায়ী শ্রমিকের ইস্তফার নোটিশ কত দিনের?</button>
   </div>
@@ -48,16 +48,16 @@ document.querySelectorAll(".examples button").forEach(x => x.onclick = () => { q
 f.onsubmit = async e => {
   e.preventDefault();
   const question = q.value.trim(); if (!question) return;
-  b.disabled = true; b.textContent = "খোঁজা হচ্ছে…";
+  b.disabled = true; b.textContent = "খোঁজা হচ্ছে… (১–২ মিনিট)";
   try {
     const r = await fetch("/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question})});
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || r.statusText);
     const cites = (d.citations || []).map((c, i) =>
       `<div class="cite"><b>${esc(c.label)}</b>${c.title ? " — " + esc(c.title) : ""}<small>${esc(c.snippet)}…</small></div>`).join("");
-    out.insertAdjacentHTML("afterbegin", `<div class="card"><div class="q">${esc(question)}</div><div class="ans">${esc(d.answer)}</div>${cites ? `<div class="cites">${cites}</div>` : ""}</div>`);
+    out.insertAdjacentHTML("afterbegin", `<div class="card"><div class="q">${esc(question)}</div><div class="ans">${esc(d.answer)}</div>${cites ? `<div class="cites">${cites}</div>` : ""}${d.timings ? `<div class="cites" style="color:var(--muted)">খোঁজা ${d.timings.retrieval_s}s · উত্তর ${d.timings.llm_s}s</div>` : ""}</div>`);
   } catch (err) {
-    out.insertAdjacentHTML("afterbegin", `<div class="card">ত্রুটি: ${esc(String(err.message || err))}</div>`);
+    const m = String(err.message || err); out.insertAdjacentHTML("afterbegin", `<div class="card">ত্রুটি: ${esc(m === "Failed to fetch" ? "সার্ভার চালু নেই। run_app.bat চালু রাখুন।" : m)}</div>`);
   } finally { b.disabled = false; b.textContent = "জিজ্ঞেস করুন"; }
 };
 </script>

@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 import re
+import time
 
 from .configs import PipelineConfig
 from .prompts import ABSTAIN, build_messages, is_abstention, parse_citations
 from .retriever import Retriever, load_retriever
+
+log = logging.getLogger("rag")
 
 
 class RAGPipeline:
@@ -18,12 +22,16 @@ class RAGPipeline:
         return cls(cfg, load_retriever(cfg, index_root), llm or LLMClient())
 
     def answer(self, question: str) -> dict:
+        t0 = time.perf_counter()
         chunks = self.retriever.retrieve(question)
+        t1 = time.perf_counter()
         if not chunks:
             raw = ABSTAIN
         else:
             system, user = build_messages(question, chunks, self.cfg.prompt)
             raw = self.llm.complete(system, user)
+        t2 = time.perf_counter()
+        log.info("retrieval %.1fs, LLM %.1fs", t1 - t0, t2 - t1)
         cited, cited_pages = parse_citations(raw, chunks, self.cfg.prompt)
         return {
             "question": question,
@@ -41,4 +49,5 @@ class RAGPipeline:
                 for c in chunks
             ],
             "config": self.cfg.name,
+            "timings": {"retrieval_s": round(t1 - t0, 1), "llm_s": round(t2 - t1, 1)},
         }

@@ -8,6 +8,10 @@ import re
 from dataclasses import asdict, dataclass, replace
 
 
+# Bump when ingestion changes, so --skip-existing rebuilds stale indexes.
+INDEX_VERSION = 2
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     name: str
@@ -34,7 +38,7 @@ class PipelineConfig:
     def index_key(self) -> str:
         """Configs that chunk and embed the same way share one on-disk index."""
         emb = re.sub(r"[^a-zA-Z0-9]+", "_", self.embedding_model) if self.use_dense else "nodense"
-        return (f"{self.chunker}{self.chunk_size}-o{self.chunk_overlap}"
+        return (f"v{INDEX_VERSION}-{self.chunker}{self.chunk_size}-o{self.chunk_overlap}"
                 f"-n{int(self.normalize_text)}-t{int(self.drop_toc)}-{emb}")
 
     def to_dict(self) -> dict:

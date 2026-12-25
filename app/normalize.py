@@ -20,7 +20,7 @@ _ZW_JOINERS = re.compile("[\u200c\u200d]")
 _SPACES = re.compile(r"[ \t\u00a0]+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
 # bdlaws marks amended text as "61[(১) ...]" and repealed text as "63[***]".
-_FOOTNOTE_OPEN = re.compile(r"(?<![0-9])[0-9]{1,3}\s*\[\s*")
+_FOOTNOTE_OPEN = re.compile(r"(?:(?<![0-9])[0-9]{1,3}\s*\[|(?:(?<=\s)|^)\[(?=\s*[\u0980-\u09FF(“‘\"]))\s*", re.M)
 _REPEALED = re.compile(r"\[\s*\*+\s*\]")
 # Bangla letters/marks (U+0980–U+09FF), Latin letters and digits. Python's \w alone would
 # split words at vowel signs (e.g. 'া' is category Mc), so the class is explicit.

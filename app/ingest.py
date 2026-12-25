@@ -60,6 +60,11 @@ def load_html(path: str | Path) -> list[Page]:
     soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
     for tag in soup(["script", "style", "nav", "header", "footer", "noscript"]):
         tag.decompose()
+    # bdlaws amendment footnotes: inline number markers, and the list at the end that quotes the
+    # OLD, replaced wording (e.g. "'৬০ (ষাট) দিনের' replaced 'আট সপ্তাহের'"). Indexing them
+    # lets superseded law answer questions, so drop them.
+    for tag in soup.select(".footnoteListAll, .footnoteList, .footnote"):
+        tag.decompose()
     text = normalize(soup.get_text("\n"))
     # One Page per section, so every chunker (the fixed baseline too) knows each chunk's ধারা.
     from .chunking import SECTION_RE
