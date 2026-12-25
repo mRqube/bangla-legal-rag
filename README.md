@@ -198,6 +198,14 @@ the act as PDF (browser → Print → Save as PDF) into `data/raw/` instead, the
 Many government PDFs use legacy Bijoy fonts; the loader detects this and falls back to OCR if
 Tesseract with the `ben` language pack is installed.
 
+## Try it yourself
+
+- **Chat in the browser (Windows):** double-click `run_app.bat`; it opens http://localhost:8000.
+  Type a question in Bangla, and the answer shows its section citations underneath.
+  Each question takes about a minute on a laptop CPU and uses one request of the free Groq quota.
+- **One question from the terminal:** `.venv\Scripts\python -m scripts.ask "প্রসূতি কল্যাণ সুবিধা কত দিনের?"`
+- **Code tests (no keys, no internet):** `.venv\Scripts\python -m pytest -q`
+
 ## API
 
 `POST /ask {"question": "..."}` returns the answer, the citations (source, section, title,
